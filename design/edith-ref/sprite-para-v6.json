@@ -1,0 +1,119 @@
+{
+ "w": 38,
+ "h": 45,
+ "kx0": 0,
+ "pal": {
+  "R": "#5d0d48",
+  "Y": "#fee4b4",
+  "N": "#3c144f",
+  "B": "#42bad6",
+  "G": "#ebfdfd",
+  "P": "#ce676e",
+  "Q": "#da7276",
+  "D": "#a02e52",
+  "S": "#fdf5f5",
+  "K": "#d18298",
+  "M": "#3d0725",
+  "W": "#f8eef1",
+  "L": "#e9ced6"
+ },
+ "rows": [
+  "...............RRRRRRR................",
+  "............RRRRYYYYYYRRRR............",
+  ".........RRRYYYYYYYYYYYYYYRRR.........",
+  ".......RRYYYYYYYYYYYYYYYYYYYYRR.......",
+  "......RRYYYYYYYYYYYYYYYYYYYYYYRR......",
+  ".....RYYYYYYYYYYYYYYYYYYYYYYYYYYR.....",
+  "....RYYYYYYYYYYYYYYYYYYYYYYYYYYYRR....",
+  "...RYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYR...",
+  "..RYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYRR..",
+  "..RYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYR..",
+  ".RYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYR.",
+  "RYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYR.",
+  "RYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYR.",
+  "RYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYRR",
+  "RYYYYYYYYYYYYYYYRRRRRRYYYYYYYYYYYYYYYR",
+  "RYYYYYYYYYYYRRRR......RRRRYYYYYYYYYYYR",
+  "RYYYYYYYRRRR............R.RRRRYYYYYYYR",
+  "RYYYYYRR................R.....RRYYYYYR",
+  "RYYYRR......N..........N.N.....RRRYYR.",
+  ".RYRR.......N........N.N........KRYYR.",
+  "..RRRP.....NN........PNNN........NRR..",
+  "......R......NN...NNPPPPN......NN.....",
+  "......R.......NNNNDPDPPPN......N......",
+  ".......RR.....NQQDDPPPPPN....NN.......",
+  "........R....NNQQDPDDPNN.....N........",
+  ".........NN.NNQNNSNPPPNN.N.NN.........",
+  "..........N.NNNNNNNNPDNN.NNN..........",
+  "...........NNGGGNGGGNPNNNSNN..........",
+  "...........NNGGGSGGGNPNLNBN...........",
+  "...........NNNSSSSSSNNNNBN............",
+  "..........NSNNSSSSSSNNNBNN............",
+  "...........NBBNNNNSNBBBNN.............",
+  "...........NNBBNNNSNBBN...............",
+  ".............NNNNBBNBBN...............",
+  "...............NNBBNBBBN..............",
+  "................NBBNBBNN..............",
+  "................NNBBNNBN..............",
+  ".................NBBBBBN..............",
+  ".................NBBBBBN..............",
+  ".................NBBNNBNNNN...........",
+  ".................NBBNNBBSBN...........",
+  ".................NNBWBNNNBN...........",
+  "..................NNNNN..NN...........",
+  "..................NNNNN..NN...........",
+  ".....................NNN.............."
+ ],
+ "pupils": [
+  [
+   15.03,
+   27.92
+  ],
+  [
+   18.29,
+   27.92
+  ]
+ ],
+ "pupilColor": "#245823",
+ "pupilSize": [
+  0.58,
+  0.78
+ ],
+ "mouthRect": [
+  15.82,
+  29.31,
+  17.2,
+  30.38
+ ],
+ "mouthColor": "#3d0725",
+ "frameLines": [
+  [
+   12.85,
+   28.74,
+   15.75,
+   29.0
+  ],
+  [
+   16.55,
+   28.74,
+   20.2,
+   29.0
+  ]
+ ],
+ "roundRects": [
+  [
+   13,
+   27,
+   16,
+   29,
+   0.28
+  ],
+  [
+   17,
+   27,
+   20,
+   29,
+   0.28
+  ]
+ ]
+}

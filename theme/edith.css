@@ -180,7 +180,8 @@ body {
   -webkit-font-smoothing: none;
   text-rendering: optimizeLegibility;
 }
-body * { font-family: var(--ed-font) !important; }
+/* 普通 UI 文本套 Pixelify Sans；代码块/等宽标签与图标字体不被覆盖（code 自带等宽规则，图标走各自字体） */
+body *:not(code, pre, kbd, samp, code *, pre *, kbd *, samp *, [class*="codicon"], [class*="codicon"] *, [class*="iconfont"], [class*="iconfont"] *) { font-family: var(--ed-font) !important; }
 [class*="codicon"], [class*="codicon"] * { font-family: codicon !important; }
 ::selection { background: rgba(69, 200, 232, .38) !important; color: #ffffff !important; }
 a, a:visited { color: #7fe3f7 !important; text-decoration: underline dotted !important; }

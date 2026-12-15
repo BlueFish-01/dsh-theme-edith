@@ -53,7 +53,7 @@
 - **近 7 日柱状图**：7 天每日用量，今天用粉色柱
 - **TODAY 今日已用 / 7 DAYS 近七日 / TOKENS 今日 / TURNS 今日轮数 / LAST TURN 上一轮消耗**
 - **时段**：`PEAK 高峰 ×2` / `VALLEY 空闲` + 下一次峰谷切换时间（北京时间，含周末与 2026 法定节假日规则）
-- **刷新按钮**（`SCAN · 刷新`）：带 `?refresh=1` 强制重取余额；旁边 **TUNE · 调节** 打开参数调节页
+- **刷新按钮**（`SCAN · 刷新`）：带 `?refresh=1` 强制重取余额（宿主侧 3 秒内只放行一次真正的上游请求，连续点击复用缓存）；旁边 **TUNE · 调节** 打开参数调节页
 - **15 秒自动关闭**：面板打开后 15 秒自动收起；按住 EDITH 拖动期间暂停计时，松手后重新计 15 秒；点刷新按钮重置 15 秒
 - 余额失败时显示宿主返回的原因（例如未配置 DEEPSEEK_API_KEY / 账号未登录）
 
@@ -99,7 +99,7 @@
 
 ![参数调节页](_preview/07-tune-page.png)
 
-入口：EDITH 面板里的 **TUNE · 调节** 按钮，或快捷键 **Ctrl+Alt+E**（再按一次 / ESC / × / 点遮罩关闭）。
+入口：EDITH 面板里的 **TUNE · 调节** 按钮，或快捷键 **Ctrl+Alt+E**（再按一次 / ESC / × / 点遮罩关闭；在输入框 / 可编辑区域里以及 AltGr 组合键不会触发，避免和特殊字符输入冲突；焦点在调节页内时快捷键照常可用）。
 改动实时生效并自动保存到 `localStorage['dsh-edith-settings']`：
 
 - **CHANNEL 电视频道**：`00s · 霓虹赛博`（默认）/ `50s · 黑白电视` / `70s · 复古情景喜剧`；快捷键 **Ctrl+Alt+C** 循环
@@ -140,8 +140,9 @@ GET /dsh-edith/state.json[?refresh=1]
   - 口径：`outputTokens` 已包含 `reasoningTokens`，不重复计费；今日/近 7 日按北京时间自然日聚合。
   - **只统计插件启用之后的会话事件**；历史用量不在内。峰谷时段按当前时间计价。
   - 节假日表目前覆盖 2026 年；2027 年起需要按国务院放假安排补 `HOLIDAY_VALLEY`（在 `lib/index.js`）。
-- **安全**：路由只读（GET）；校验 Host 必须回环（或宿主信任栅栏可用时委托 `connection.requestRejection`）、
-  拒绝 `Sec-Fetch-Site: cross-site`、带 Origin 时必须同源；与 whale-widget 同一套思路。
+- **安全**：路由只读，只接受 `GET / HEAD`（其它方法 405）；Host 必须回环（有 `connection.requestRejection` 时作为附加校验一并委托，不会跳过回环检查，防 DNS rebinding）；
+  `Sec-Fetch-Site` 只放行 `same-origin` / `none`（拒绝 `cross-site` 与 `same-site`）；带 `Origin` 时必须与 Host 严格同源（含协议，`Origin: null` 一律拒绝）；
+  `?refresh=1` 3 秒内只放行一次真正的上游请求。注入脚本里的 CSS/JS 文本做了 `</script>` / `<!--` 转义；面板里的余额与柱状图用 DOM API + `textContent` 生成。
 
 ## 安装 / 启用 / 切换
 
@@ -199,9 +200,13 @@ dsh-theme-edith/
 
 已验证（本地测试证据）：
 
-- **宿主半边端到端**（`test/host-test.mjs`）：注入行生成（内联样式 + 字体 data URI + sprites + runtime，约 163KB，无裸 `</script>`）、
+- **宿主半边端到端**（`test/host-test.mjs`）：注入行生成（内联样式 + 字体 data URI + sprites + runtime，约 237K 字符，无裸 `</script>` / `<!--`）、
   会话事件用量记账（2 条 `assistant/message` → 3400 tokens / ¥0.00362）、`turn/end` 落盘 `.edith-usage.json`、
-  余额 API key 路、账号登录路回退、失败降级文案、跨站/异源/非回环拦截（403）—— 全部通过。
+  余额 API key 路、账号登录路回退、失败降级文案、跨站/异源/同站/`Origin: null`/错协议/非 GET 拦截（403/405）、
+  无论有无宿主栅栏非回环 Host 都拒绝（403）、`refresh=1` 节流（连续强制刷新不重复打上游）、损坏账本留 `.corrupt` 备份且原子写入 —— 全部通过。
+- **夜间加固（2026-12，页面侧待真机复测）**：运行时 频道 id 只认 `CHANNEL_ORDER`（`localStorage` 被写成 `constructor` / `__proto__` 时回退 00s，背景不再空白）；
+  刷新按钮单请求在飞 + 只认最后一次响应；`prefers-reduced-motion` 下指针粒子关闭、挂件不跑 rAF/眨眼循环；输入框 / AltGr 不再触发快捷键；调参页 `role="dialog"` + 焦点移入/归还；代码块与图标字体不再被全局像素字体覆盖。
+  这批页面侧改动只做了 `node --check` 与注入束 `vm` 编译校验（各段 `.replace` 转义另行用 `vm` 回环核对），**尚未在真实 DSH 里重新截图复测**，刷新后请顺手确认一下。
 - **页面运行时 + 样式（v1.4 / sprites v7 首页/会话两套夹具）**：用本地 HTTP 夹具 + 真实 Electron（Chromium）加载**与宿主完全相同的内联注入文本**跑通（夹具首页的 `_root_mock` 带 `rgba(14,5,34,.56)` 背景以模拟真实 DSH）：
   - 开屏：两行标题 `HELLO. VISION SENT ME.` / `I'M EDITH!`（无中文）、新降落伞（38×45）从标题下方下降 → 落地激起像素云雾 → 云雾渐隐 + EDITH 三帧招手 + 提示闪烁；按任意键后开屏层被移除；
   - 首页：亮粉 ASCII 量子云（默认亮度 145% / 云团 1.35×）、`HERO_DIAG.rootBg = rgba(0,0,0,0)`（根容器被透明掉）、中文标题被替换为像素字 `DEEPSEEK`（`::after` computed content 验证）、HUD `¥4.89 · 今日 ¥0.09`；
@@ -222,6 +227,7 @@ dsh-theme-edith/
 - 如果你之前打开过调节页并保存过亮度滑块，旧的保存在 `localStorage['dsh-edith-settings']` 里的亮度会覆盖新默认值；进调节页点一下 **RESET DEFAULT** 或把亮度拉高即可。
 - 开屏现在会等待点击/任意键才进入；可在调节页关闭开屏或缩短降落时长（1.0–5.0s）。
 - 量子云背景约 11fps 全屏字符重绘（默认 16px 格约 4400 字符/帧）；鼠标粒子只在有粒子时跑 rAF；低配机器可在调节页调大字符尺寸 / 降速，或关闭指针粒子。
+  `prefers-reduced-motion: reduce` 下：背景静止、指针粒子关闭、挂件不跑呼吸 / 小跳 / 眨眼循环（也不常驻 rAF），面板翻转与拖拽仍正常。
 - 余额/用量接口在真实 DSH 会话里由 `credentials` / `deepseekAccount` / `session/event` 提供，已在模拟 ctx 下通过；
   真实环境首次请求的认证 cookie 由页面同源自动携带（与 whale-widget 一致）。
 - 今日/近 7 日为**会话事件估算**（按定价表计费），不是平台账单；历史数据从插件启用后开始。

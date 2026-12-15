@@ -1,6 +1,6 @@
 {
   "name": "dsh-theme-edith",
-  "version": "1.0.0",
+  "version": "1.8.0",
   "private": true,
   "description": "DSH 主题 · EDITH：粉紫 CRT 动态 ASCII 背景 + 逐格还原的像素 EDITH 小人（余额 / 今日用量 HUD、点击信息面板、按住变降落伞拖动、松开像素烟尘落地）+ 像素字体",
   "icon": "./icon.svg",
@@ -24,6 +24,7 @@
   "files": [
     "lib/index.js",
     "cordis.patch.yml",
+    "switch-theme.mjs",
     "theme/edith.css",
     "theme/edith-runtime.js",
     "theme/edith-sprites.js",

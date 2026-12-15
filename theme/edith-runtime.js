@@ -1,5 +1,5 @@
 /* ============================================================================
-   dsh-theme-edith · 页面运行时 v1.2
+   dsh-theme-edith · 页面运行时 v1.8
    ----------------------------------------------------------------------------
    1. #edith-bg    真·ASCII 量子云背景（纯暗紫底 + 字符逐格切换，可调参）
    2. #edith-pointer 鼠标指针像素粒子（移动拖尾 + 点击爆散，可开关/调密度）
@@ -150,7 +150,9 @@
       cloudSmoke: ['#e7c58e', '#fff7e6'],
     },
   };
-  function getChannel() { return CHANNELS[S.channel] || CHANNELS['00s']; }
+  // 只认 CHANNELS 的自有键：localStorage 里被写成 "constructor" / "__proto__" 之类时回退 00s
+  function isChannelId(id) { return typeof id === 'string' && CHANNEL_ORDER.indexOf(id) !== -1; }
+  function getChannel() { return isChannelId(S.channel) ? CHANNELS[S.channel] : CHANNELS['00s']; }
   var snowBurstUntil = 0;   // 切入 50s 频道后短暂拉高雪花密度（换台雪花爆）
   var DEFAULTS = {
     channel: '00s',        // 电视频道：00s 霓虹赛博 / 50s 黑白电视 / 70s 复古情景喜剧
@@ -177,7 +179,7 @@
         if (isFinite(Number(raw.pointerDensity))) s.pointerDensity = clamp(Number(raw.pointerDensity), 0.2, 2.5);
         if (typeof raw.boot === 'boolean') s.boot = raw.boot;
         if (isFinite(Number(raw.descentMs))) s.descentMs = clamp(Math.round(Number(raw.descentMs)), 800, 6000);
-        if (raw.channel && CHANNELS[raw.channel]) s.channel = raw.channel;
+        if (isChannelId(raw.channel)) s.channel = raw.channel;
       }
     } catch (e) {}
     return s;
@@ -375,7 +377,7 @@
     var ctx = cv.getContext('2d');
     if (!ctx) return null;
     var w = 0, h = 0, parts = [], raf = 0, lastSpawn = 0, lastX = 0, lastY = 0, hasLast = false, last = 0;
-    var enabled = !!S.pointer;
+    var enabled = !!S.pointer && !reduceMotion; // 降低动态效果时粒子一并关闭
     function resize() {
       w = Math.max(1, W.innerWidth || 1280);
       h = Math.max(1, W.innerHeight || 800);
@@ -860,6 +862,9 @@
   function ensureTune() {
     if ($('edith-tune')) return;
     var n = el('div'); n.id = 'edith-tune';
+    n.setAttribute('role', 'dialog');
+    n.setAttribute('aria-modal', 'true');
+    n.setAttribute('aria-label', 'EDITH 参数调节');
     n.innerHTML = TUNE_HTML;
     (D.documentElement || D).appendChild(n);
     function bindRange(id, fn) {
@@ -888,7 +893,12 @@
       });
     }
     var closeBtn = $('tn-close');
-    if (closeBtn) closeBtn.addEventListener('click', closeTune);
+    if (closeBtn) {
+      closeBtn.addEventListener('click', closeTune);
+      closeBtn.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); closeTune(); }
+      });
+    }
     var doneBtn = $('tn-done');
     if (doneBtn) doneBtn.addEventListener('click', closeTune);
     var resetBtn = $('tn-reset');
@@ -908,7 +918,7 @@
       if (D.body) D.body.style.setProperty('--ed-ch-tick', String(Date.now()));
     } catch (e) {}
     try { if (mainPainter) mainPainter.refresh(); } catch (e) {}
-    try { if (ptrFx) ptrFx.setEnabled(!!S.pointer); } catch (e) {}
+    try { if (ptrFx) ptrFx.setEnabled(!!S.pointer && !reduceMotion); } catch (e) {}
     // 频道切换会改变精灵调色板（如 70s 皮革衣服）与 CSS 滤镜，立刻重绘挂件小人
     try { if (canvas && ctx2d) drawSpriteNow(); } catch (e) {}
     scheduleSignalGlitch();
@@ -965,7 +975,7 @@
     f._t = setTimeout(function () { f.classList.remove('on'); }, 300);
   }
   function setChannel(id) {
-    if (!CHANNELS[id] || S.channel === id) return;
+    if (!isChannelId(id) || S.channel === id) return;
     S.channel = id;
     if (id === '50s') snowBurstUntil = performance.now() + 260;
     else snowBurstUntil = 0;
@@ -978,17 +988,30 @@
     var i = CHANNEL_ORDER.indexOf(S.channel);
     setChannel(CHANNEL_ORDER[(i + 1) % CHANNEL_ORDER.length]);
   }
+  var tunePrevFocus = null;
   function openTune() {
     ensureTune();
     try { if (st.panelOpen) togglePanel(false); } catch (e) {}
     hideBubble();
     syncTune();
     var n = $('edith-tune');
-    if (n) n.classList.add('open');
+    if (n) {
+      tunePrevFocus = D.activeElement;
+      n.classList.add('open');
+      // 焦点移入对话框（当前频道按钮），关闭时还给原来的元素
+      try {
+        var f = n.querySelector('.ed-tn-ch.on') || n.querySelector('button');
+        if (f && f.focus) f.focus();
+      } catch (e) {}
+    }
   }
   function closeTune() {
     var n = $('edith-tune');
-    if (n) n.classList.remove('open');
+    if (n && n.classList.contains('open')) {
+      n.classList.remove('open');
+      try { if (tunePrevFocus && tunePrevFocus.focus) tunePrevFocus.focus(); } catch (e) {}
+      tunePrevFocus = null;
+    }
   }
 
   // ═══ 6. 挂件 ═══════════════════════════════════════════════════════════
@@ -1027,7 +1050,7 @@
   var bubbleEl = null, panelEl = null, hudEl = null;
   var st = {
     held: false, panelOpen: false, blink: false, flip: true,
-    sprite: 'stand', data: null, loading: false, lastFetch: 0,
+    sprite: 'stand', data: null, loading: false, lastFetch: 0, seq: 0,
     bubbleTimer: 0, bubbleIdx: 0, error: '',
   };
   // 面板自动关闭相关（在下面定义）
@@ -1083,6 +1106,8 @@
     }
     drawSpriteDetails(ctx2d, name, sp, 0, 0, Sc, pal, blink);
     st.sprite = name;
+    // 降低动态效果：不跑悬浮/摇摆循环，只在状态切换（开合面板、按住/松开、换台）时校正翻转
+    if (reduceMotion) applyStageTransform(0, 0);
   }
 
   function applyStageTransform(dx, dy) {
@@ -1201,12 +1226,19 @@
     var byId = function (id) { return panelEl.querySelector('#' + id); };
     var set = function (id, txt) { var n = byId(id); if (n) n.textContent = txt; };
 
+    // 余额与柱状图全部用 DOM API + textContent 生成，不拼 innerHTML
     var balEl = byId('ed-bal');
+    var setBalance = function (txt) {
+      if (!balEl) return;
+      while (balEl.firstChild) balEl.removeChild(balEl.firstChild);
+      var sm = D.createElement('small'); sm.textContent = '¥';
+      balEl.appendChild(sm);
+      balEl.appendChild(D.createTextNode(txt));
+    };
     if (balOk) {
       var v = Number(b.totalBalance);
-      var html = '<small>¥</small>' + (isFinite(v) ? Math.abs(v).toFixed(2) : '--');
-      if (balEl) balEl.innerHTML = (v < 0 ? '-' : '') + html;
-    } else if (balEl) balEl.innerHTML = '<small>¥</small>--';
+      setBalance(isFinite(v) ? (v < 0 ? '-' : '') + Math.abs(v).toFixed(2) : '--');
+    } else setBalance('--');
     set('ed-src', balOk ? (b.source === 'account' ? 'DSH ACCOUNT' : 'API KEY') : '');
     set('ed-bonus', balOk ? formatMoney(b.bonusBalance, 2) : '--');
     set('ed-top', balOk ? formatMoney(b.rechargeBalance, 2) : '--');
@@ -1215,15 +1247,18 @@
     if (daysBox) {
       var days = Array.isArray(u.days7) ? u.days7.slice().reverse() : [];
       var max = 0;
-      for (var i = 0; i < days.length; i++) max = Math.max(max, Number(days[i].amount) || 0);
-      var html2 = '';
+      for (var i = 0; i < days.length; i++) max = Math.max(max, Number(days[i] && days[i].amount) || 0);
+      while (daysBox.firstChild) daysBox.removeChild(daysBox.firstChild);
       for (var j = 0; j < 7; j++) {
         var row = days[j] || { amount: 0 };
         var amt = Number(row.amount) || 0;
         var hgt = max > 0 ? Math.max(2, Math.round((amt / max) * 24)) : 2;
-        html2 += '<i class="' + (j === days.length - 1 ? 'today' : '') + '" style="height:' + hgt + 'px" title="' + String(row.date || '') + '"></i>';
+        var bar = D.createElement('i');
+        if (j === days.length - 1) bar.className = 'today';
+        bar.style.height = hgt + 'px';
+        bar.title = String(row.date || '');
+        daysBox.appendChild(bar);
       }
-      daysBox.innerHTML = html2;
     }
     set('ed-today', u.today ? formatMoney(u.today.amount, 3) : '--');
     set('ed-week', u.total7 != null ? formatMoney(u.total7, 2) : '--');
@@ -1276,25 +1311,33 @@
   }
 
   function fetchState(force) {
-    if (st.loading) return;
+    if (st.loading) return; // 同一时间只允许一个请求在飞，避免旧响应覆盖新数据
     st.loading = true;
+    var seq = ++st.seq;
     if (!st.data) renderHud();
     var url = '/dsh-edith/state.json' + (force ? '?refresh=1' : '');
-    var done = function () { st.loading = false; var btn = panelEl && $('ed-refresh'); if (btn) btn.classList.remove('busy'); };
+    var done = function () {
+      st.loading = false;
+      var btn = panelEl && $('ed-refresh');
+      if (btn) { btn.classList.remove('busy'); btn.textContent = 'SCAN · 刷新'; }
+    };
     fetch(url, { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       })
       .then(function (j) {
+        if (seq !== st.seq) return; // 只认最后一次请求的结果
         st.data = j;
         st.lastFetch = Date.now();
         st.error = '';
       })
       .catch(function (err) {
+        if (seq !== st.seq) return;
         st.error = 'EDITH LINK ERROR · ' + String((err && err.message) || err);
       })
       .then(function () {
+        if (seq !== st.seq) return;
         done();
         renderHud();
         renderPanel();
@@ -1455,13 +1498,11 @@
     var refreshBtn = $('ed-refresh');
     if (refreshBtn) refreshBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      if (refreshBtn.classList.contains('busy')) return;
+      if (st.loading || refreshBtn.classList.contains('busy')) return;
       refreshBtn.classList.add('busy');
       refreshBtn.textContent = 'SCANNING…';
-      st.loading = false;
       fetchState(true);
       armPanelAuto(PANEL_AUTO_MS);
-      setTimeout(function () { refreshBtn.textContent = 'SCAN · 刷新'; }, 900);
     });
     var tuneBtn = $('ed-tune-open');
     if (tuneBtn) tuneBtn.addEventListener('click', function (e) { e.stopPropagation(); openTune(); });
@@ -1478,39 +1519,44 @@
 
     drawSpriteNow();
 
-    var nextBlink = performance.now() + 2200 + Math.random() * 1800;
-    var blinkUntil = 0;
-    var nextHop = performance.now() + 4200 + Math.random() * 3200;
-    var hopStart = -1;
-    function frame(now) {
-      if (!D.hidden && canvas) {
-        var dx = 0, dy = 0;
-        if (st.held) {
-          var t = now / 1000;
-          dx = Math.round(Math.sin(t * 2.3) * 3);
-          dy = Math.round(Math.sin(t * 1.7) * 2);
-        } else {
-          dy += Math.round(Math.sin(now / 880) * 1.4);
-          if (now > nextHop) { hopStart = now; nextHop = now + 3600 + Math.random() * 4200; }
-          if (hopStart >= 0) {
-            var p = (now - hopStart) / 380;
-            if (p >= 1) hopStart = -1;
-            else {
-              var seq = [-4, -8, -7, -3];
-              dy += seq[Math.min(3, Math.floor(p * 4))] || 0;
+    if (reduceMotion) {
+      // 降低动态效果：不做呼吸浮动 / 小跳 / 眨眼，也不常驻 rAF（变换在 drawSpriteNow 里随状态同步）
+      applyStageTransform(0, 0);
+    } else {
+      var nextBlink = performance.now() + 2200 + Math.random() * 1800;
+      var blinkUntil = 0;
+      var nextHop = performance.now() + 4200 + Math.random() * 3200;
+      var hopStart = -1;
+      function frame(now) {
+        if (!D.hidden && canvas) {
+          var dx = 0, dy = 0;
+          if (st.held) {
+            var t = now / 1000;
+            dx = Math.round(Math.sin(t * 2.3) * 3);
+            dy = Math.round(Math.sin(t * 1.7) * 2);
+          } else {
+            dy += Math.round(Math.sin(now / 880) * 1.4);
+            if (now > nextHop) { hopStart = now; nextHop = now + 3600 + Math.random() * 4200; }
+            if (hopStart >= 0) {
+              var p = (now - hopStart) / 380;
+              if (p >= 1) hopStart = -1;
+              else {
+                var seq = [-4, -8, -7, -3];
+                dy += seq[Math.min(3, Math.floor(p * 4))] || 0;
+              }
             }
+            if (!st.blink && now > nextBlink) {
+              st.blink = true; blinkUntil = now + 130; nextBlink = now + 2400 + Math.random() * 3200;
+              drawSpriteNow();
+            }
+            if (st.blink && now >= blinkUntil) { st.blink = false; drawSpriteNow(); }
           }
-          if (!st.blink && now > nextBlink) {
-            st.blink = true; blinkUntil = now + 130; nextBlink = now + 2400 + Math.random() * 3200;
-            drawSpriteNow();
-          }
-          if (st.blink && now >= blinkUntil) { st.blink = false; drawSpriteNow(); }
+          applyStageTransform(dx, dy);
         }
-        applyStageTransform(dx, dy);
+        W.requestAnimationFrame(frame);
       }
       W.requestAnimationFrame(frame);
     }
-    W.requestAnimationFrame(frame);
 
     setTimeout(function () { showBubble(st.bubbleIdx++, 5600); }, 600);
     setInterval(function () {
@@ -1545,17 +1591,34 @@
     }
   }
 
-  // 快捷键：Ctrl+Alt+E 开关调节页；ESC 关闭调节页
+  // 快捷键：Ctrl+Alt+E 开关调节页；Ctrl+Alt+C 换台；ESC 关闭调节页
+  // 输入框/可编辑区域里不抢快捷键；AltGr 在 Windows 上会被报成 Ctrl+Alt，用 AltGraph 状态排除
+  function isTypingTarget(t) {
+    if (!t || t.nodeType !== 1) return false;
+    var tag = t.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (t.isContentEditable) return true;
+    try { return !!(t.closest && t.closest('[role="textbox"], [contenteditable="true"], [contenteditable=""]')); } catch (e) { return false; }
+  }
   try {
     D.addEventListener('keydown', function (e) {
-      if (e.ctrlKey && e.altKey && (e.key === 'e' || e.key === 'E')) {
-        e.preventDefault();
-        var n = $('edith-tune');
-        if (n && n.classList.contains('open')) closeTune();
-        else openTune();
-      } else if (e.ctrlKey && e.altKey && (e.key === 'c' || e.key === 'C')) {
-        e.preventDefault();
-        cycleChannel();
+      if (e.isComposing || e.keyCode === 229) return; // 输入法组合中不响应
+      var altGraph = false;
+      try { altGraph = typeof e.getModifierState === 'function' && e.getModifierState('AltGraph'); } catch (err) {}
+      if (e.ctrlKey && e.altKey && !altGraph) {
+        if (e.repeat) return;
+        // 调节页自己只有滑块/按钮，没有文字输入：焦点在调节页里时快捷键照常可用
+        var tuneEl = $('edith-tune');
+        var inTune = !!(tuneEl && e.target && tuneEl.contains && tuneEl.contains(e.target));
+        if (isTypingTarget(e.target) && !inTune) return;
+        if (e.key === 'e' || e.key === 'E') {
+          e.preventDefault();
+          if (tuneEl && tuneEl.classList.contains('open')) closeTune();
+          else openTune();
+        } else if (e.key === 'c' || e.key === 'C') {
+          e.preventDefault();
+          cycleChannel();
+        }
       } else if (e.key === 'Escape') {
         var n2 = $('edith-tune');
         if (n2 && n2.classList.contains('open')) closeTune();

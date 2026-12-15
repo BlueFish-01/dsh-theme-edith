@@ -24,7 +24,8 @@ const KNOWN = {
   soviet: 'dsh-theme-soviet',
 }
 
-const profileDir = path.join(os.homedir(), '.dsh', 'profiles', 'desktop')
+const dshHome = process.env.DSH_HOME || path.join(os.homedir(), '.dsh')
+const profileDir = path.join(dshHome, 'profiles', 'desktop')
 const pkgPath = path.join(profileDir, 'package.json')
 const wanted = (process.argv[2] || 'status').toLowerCase()
 
@@ -78,6 +79,22 @@ if (wanted === 'off' || wanted === 'none') {
 pkg.dsh.profile.bundles = next
 const b = path.join(profileDir, '.edith-theme-backup-' + Date.now() + '.json')
 try { fs.writeFileSync(b, raw, 'utf8'); console.log('已备份: ' + b) } catch (e) {}
-fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8')
+// 只保留最近 5 份备份，避免 profile 目录里无限累积
+try {
+  const backups = fs.readdirSync(profileDir).filter((f) => f.startsWith('.edith-theme-backup-')).sort()
+  for (const f of backups.slice(0, Math.max(0, backups.length - 5))) {
+    try { fs.unlinkSync(path.join(profileDir, f)) } catch (e) {}
+  }
+} catch (e) {}
+// 先写临时文件再 rename，避免写到一半把 profile/package.json 写坏
+const nextText = JSON.stringify(pkg, null, 2) + '\n'
+const tmpPath = pkgPath + '.edith-tmp'
+try {
+  fs.writeFileSync(tmpPath, nextText, 'utf8')
+  fs.renameSync(tmpPath, pkgPath)
+} catch (e) {
+  try { fs.unlinkSync(tmpPath) } catch (e2) {}
+  fs.writeFileSync(pkgPath, nextText, 'utf8')
+}
 console.log('已切换主题 → ' + (wanted === 'off' || wanted === 'none' ? '（无）' : wanted))
 console.log('重启 DSH 客户端后生效。')

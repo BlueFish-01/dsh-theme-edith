@@ -12,7 +12,7 @@ function fixture() {
   const day = (offset) => new Date(now + offset * 86400000 + 8 * 3600 * 1000).toISOString().slice(0, 10)
   const days = [0, -1, -2, -3, -4, -5, -6].map((o, i) => ({ date: day(o), amount: [0.342, 0.81, 0.2, 1.02, 0.44, 0.05, 0.66][i], tokens: [234567, 510000, 120000, 640000, 280000, 32000, 410000][i], events: 3 + i }))
   return {
-    ok: true, ts: now, version: '1.0.0',
+    ok: true, ts: now, version: '1.8.0',
     balance: { ok: true, totalBalance: 4.89, bonusBalance: 1.0, rechargeBalance: 3.89, currency: 'CNY', source: 'apikey', updatedAt: new Date(now).toISOString() },
     usage: {
       date: day(0), today: { date: day(0), amount: 0.09, tokens: 234567, events: 3 }, days7: days, total7: 3.522, tokens7: 2226567, totalTokens: 2226567,
