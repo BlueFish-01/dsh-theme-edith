@@ -1,0 +1,7 @@
+# dsh-theme-edith —— bundle patch
+# 把主题插件的宿主行挂进配置树；样式 / 挂件 / 数据服务都在 lib 与 theme 下。
+# 与其它主题（luna / whalefall / cassette / soviet）同一时间只启用一套。
+
+- insert:
+    - id: dsh-theme-edith
+      name: 'dsh-theme-edith'

@@ -1,0 +1,50 @@
+{
+  "name": "dsh-theme-edith",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DSH 主题 · EDITH：粉紫 CRT 动态 ASCII 背景 + 逐格还原的像素 EDITH 小人（余额 / 今日用量 HUD、点击信息面板、按住变降落伞拖动、松开像素烟尘落地）+ 像素字体",
+  "icon": "./icon.svg",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "theme",
+    "pixel",
+    "edith",
+    "ascii",
+    "crt"
+  ],
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib/index.js",
+    "cordis.patch.yml",
+    "theme/edith.css",
+    "theme/edith-runtime.js",
+    "theme/edith-sprites.js",
+    "theme/fonts/PixelifySans-Medium.ttf",
+    "theme/fonts/PixelifySans-OFL.txt",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "test": "node test/host-test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlueFish-01/dsh-theme-edith.git"
+  },
+  "homepage": "https://github.com/BlueFish-01/dsh-theme-edith#readme"
+}
